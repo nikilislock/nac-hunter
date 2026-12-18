@@ -266,7 +266,9 @@ export default function AIChat({ socket }) {
   const statusText = aiStatus
     ? aiStatus.status === 'thinking'
       ? t('aiThinking')
-      : t('aiAnalyzing', { n: aiStatus.iteration })
+      : aiStatus.status === 'rate_limit'
+        ? t('aiRateLimit', { n: aiStatus.seconds })
+        : t('aiAnalyzing', { n: aiStatus.iteration })
     : null;
 
   return (

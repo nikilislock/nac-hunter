@@ -8,6 +8,7 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "build": "cd client && npm run build",
+    "test": "node --test",
     "setup": "npm ci && npm --prefix client ci && npm --prefix client run build"
   },
   "dependencies": {

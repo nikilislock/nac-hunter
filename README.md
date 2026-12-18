@@ -142,6 +142,8 @@ Available models:
 - **GPT-OSS 120B** — Most capable, slower
 - **GPT-OSS 20B** — Fastest response times
 
+The assistant limits the history, terminal output, and tool results sent with each request. If Groq's per-minute token quota is exhausted, it waits and retries automatically. Your account's quota still applies, so sustained heavy use may require a pause.
+
 ---
 
 ## Security Warning / Guvenlik Uyarisi
@@ -153,7 +155,7 @@ Available models:
 - Never use on production networks without authorization
 - Keep the web UI on localhost: it can execute commands and has no authentication. Do not expose it to a network or the internet.
 - Test scripts write results locally. Keep the AI assistant disabled when handling confidential test data unless you are authorized to share it with Groq.
-- When you use the AI assistant, Groq receives your messages, up to 5,000 characters of recent terminal output, and results of commands or scripts the AI runs. Research tools may also send queries and requested URLs to their external services.
+- When you use the AI assistant, Groq receives recent messages (up to 3,000 characters), up to 1,200 characters of recent terminal output, and shortened results of commands or scripts the AI runs (up to 1,000 characters per result). Research tools may also send queries and requested URLs to their external services.
 
 ---
 
