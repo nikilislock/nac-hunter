@@ -1,0 +1,21 @@
+{
+  "name": "nac-hunter",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "NAC Hunter - Web-based network access control penetration testing platform",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "build": "cd client && npm run build",
+    "setup": "npm ci && npm --prefix client ci && npm --prefix client run build"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "groq-sdk": "^0.8.0",
+    "iconv-lite": "^0.7.3",
+    "socket.io": "^4.7.5"
+  }
+}

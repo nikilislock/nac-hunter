@@ -1,0 +1,26 @@
+node_modules/
+.venv/
+.downloads/
+nac-toolkit/
+.env
+.env.local
+.env.production
+dist/
+client/dist/
+*.log
+.DS_Store
+Thumbs.db
+*.pcap
+modules/custom/
+modules/*.log
+captured_hashes.txt
+*.pdf
+tum_komutlar.txt
+generate_report.py
+# Local lab scripts and reports in the project root; reusable modules live in modules/.
+/*.py
+/*.ps1
+!/start.ps1
+__pycache__/
+*.pyc
+.claude/
