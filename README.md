@@ -152,8 +152,8 @@ Available models:
 
 - Never use on production networks without authorization
 - Keep the web UI on localhost: it can execute commands and has no authentication. Do not expose it to a network or the internet.
-- All test results and captured data remain local
-- The AI assistant does not send network data to external services (only your chat messages go to Groq)
+- Test scripts write results locally. Keep the AI assistant disabled when handling confidential test data unless you are authorized to share it with Groq.
+- When you use the AI assistant, Groq receives your messages, up to 5,000 characters of recent terminal output, and results of commands or scripts the AI runs. Research tools may also send queries and requested URLs to their external services.
 
 ---
 
