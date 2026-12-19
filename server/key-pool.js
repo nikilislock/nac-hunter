@@ -27,7 +27,7 @@ function retryDelay(error) {
 
 export async function createWithRetry(source, options, socket, wait = ms => new Promise(resolve => setTimeout(resolve, ms)), clientFactory = key => new Groq({ apiKey: key })) {
   const keys = Array.isArray(source) ? source : ['test-client'];
-  if (!keys.length) throw new Error('Groq API anahtarı gerekli.');
+  if (!keys.length) throw new Error('API anahtarı gerekli.');
   let logicalNow = Date.now();
   const started = logicalNow;
   let failures = 0;
@@ -49,7 +49,7 @@ export async function createWithRetry(source, options, socket, wait = ms => new 
       break;
     }
     if (selected < 0) {
-      if (nextAvailable === Infinity) throw new Error('Tüm Groq API anahtarları geçersiz. Ayarlardan kontrol edin.');
+      if (nextAvailable === Infinity) throw new Error('Tüm API anahtarları geçersiz. Ayarlardan kontrol edin.');
       const delay = Math.max(1000, nextAvailable - now);
       socket.emit('ai:status', { status: 'rate_limit', seconds: Math.ceil(delay / 1000) });
       await wait(delay);
@@ -76,5 +76,5 @@ export async function createWithRetry(source, options, socket, wait = ms => new 
       socket.emit('ai:status', { status: 'rate_limit', seconds: Math.ceil(retryDelay(error) / 1000) });
     }
   }
-  throw new Error('Groq kotası şu anda dolu. Bir süre sonra yeniden deneyin.');
+  throw new Error('AI sağlayıcısının kotası şu anda dolu. Bir süre sonra yeniden deneyin.');
 }

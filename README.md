@@ -10,7 +10,7 @@ Web-based Network Access Control (NAC) penetration testing platform with real-ti
 
 - **Real-time Terminal** — Execute tests and see output live via WebSocket (xterm.js)
 - **Modular Test Framework** — 13 pre-built NAC bypass test modules (Layer 2, Recon, Exploitation)
-- **Agentic AI Assistant** — Groq-powered AI with per-action approval, automatic execution, and chat-only modes
+- **Agentic AI Assistant** — OpenRouter by default, with per-action approval, automatic execution, and chat-only modes
 - **Long conversations** — Full chats and command output remain on disk; the AI can search and reopen older details when needed
 - **Multiple API keys** — Up to eight keys with rotation, invalid-key skipping, and retry after rate limits
 - **Readable output** — Markdown chat, code blocks, command previews, and full saved output viewer
@@ -61,7 +61,7 @@ The AI assistant is not just a chatbot — it's an autonomous agent that can:
 
 On Windows, double-click `start.cmd` or run `powershell -ExecutionPolicy Bypass -File .\start.ps1` from the repository directory. The launcher checks Node.js and Python, installs missing versions with winget, creates a Python virtual environment, installs Scapy and Node dependencies, builds the UI, starts the server, and opens `http://127.0.0.1:3000`. If Npcap is missing, its official interactive installer opens and may request administrator approval.
 
-The first run creates `.env` from `.env.example`. Add `GROQ_API_KEY` there or enter keys in Settings if you want the AI assistant. Terminal and test modules work without it. Press Ctrl+C in the launcher window to stop the server.
+The first run creates `.env` from `.env.example`. Add `OPENROUTER_API_KEY` there or enter keys in Settings if you want the AI assistant. Terminal and test modules work without it. Press Ctrl+C in the launcher window to stop the server.
 
 Module scripts contain example target addresses. Review and configure each module for your authorized test network before running it. The MAC spoofing module requires an explicit test MAC.
 
@@ -76,7 +76,7 @@ nac-hunter/
 ├── server/                 # Express + Socket.IO backend
 │   ├── index.js            # HTTP server + WebSocket
 │   ├── terminal.js         # PowerShell/Python process manager
-│   ├── ai.js               # Groq AI integration (agentic)
+│   ├── ai.js               # AI provider integration (agentic)
 │   └── modules.js          # Test module loader
 ├── client/                 # React + Vite frontend
 │   ├── src/
@@ -134,21 +134,18 @@ nac-hunter/
 
 ## AI Configuration / Yapay Zeka Ayarlari
 
-The AI assistant uses **Groq API** for fast inference. To enable it:
+The AI assistant uses **OpenRouter** by default. To enable it:
 
-1. Get a free API key from [console.groq.com](https://console.groq.com)
+1. Create an API key at [OpenRouter](https://openrouter.ai/keys)
 2. Add it to your `.env` file or enter it in the Settings panel
-3. Default model: `qwen/qwen3.8-27b` (configurable in Settings)
+3. Choose a model in Settings. The default is `nvidia/nemotron-3-ultra-550b-a55b:free`.
 4. Choose a permission mode: **Ask before** (default), **Allow all**, or **Chat only**. The setting controls AI tools; commands you enter directly in the terminal run when submitted.
 
-Available models:
-- **Qwen 3.8 27B** — Recommended, good balance of speed and quality
-- **GPT-OSS 120B** — Most capable, slower
-- **GPT-OSS 20B** — Fastest response times
+Settings also supports other OpenAI-compatible providers. Provider keys are stored separately in the browser. OpenRouter model availability and pricing can change; check the [model catalog](https://openrouter.ai/models) before selecting a paid model.
 
 Full conversations are saved under `%LOCALAPPDATA%\NacHunter\conversations`; command output is saved under `%LOCALAPPDATA%\NacHunter\outputs` (up to 20 MB per output). The AI sends a bounded recent context to Groq, can retrieve older messages or output by ID, and continues automatically if one answer reaches the model's output limit. The UI can reopen or delete conversations. Keys entered in Settings are kept in this browser's local storage; `.env` remains an option for a server key.
 
-The app rotates configured keys, skips invalid keys, and waits and retries on rate limits. [Groq applies rate limits at the organization level](https://console.groq.com/docs/rate-limits), so keys from the same organization do not multiply its token quota. Long or frequent requests can still require a pause.
+The app rotates configured keys, skips invalid keys, and waits and retries on rate limits. Adding keys does not bypass a provider's account or model limits. Long or frequent requests can still require a pause.
 
 ---
 
@@ -160,8 +157,8 @@ The app rotates configured keys, skips invalid keys, and waits and retries on ra
 
 - Never use on production networks without authorization
 - Keep the web UI on localhost: it can execute commands and has no authentication. Do not expose it to a network or the internet.
-- Test scripts write results locally. Keep the AI assistant disabled when handling confidential test data unless you are authorized to share it with Groq.
-- When you use the AI assistant, Groq receives a bounded recent chat context (up to 5,000 characters), up to 1,200 characters of recent terminal output, and shortened tool results (up to 1,800 characters each). If the AI calls its local history or output tools, the requested saved text is sent to Groq. Research tools may also send queries and requested URLs to their external services.
+- Test scripts write results locally. Keep the AI assistant disabled when handling confidential test data unless you are authorized to share it with the selected AI provider.
+- When you use the AI assistant, the selected provider receives a bounded recent chat context (up to 5,000 characters), up to 900 characters of recent terminal output, and shortened tool results (up to 1,800 characters each). If the AI calls its local history or output tools, the requested saved text is sent to that provider. Research tools may also send queries and requested URLs to their external services.
 - Settings keys are stored in browser local storage. Protect your Windows account and browser profile, and avoid using a shared browser profile for private keys.
 
 ---

@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { IoAdd, IoCheckmark, IoChatbubbleEllipses, IoClose, IoCopyOutline, IoPlay, IoTimeOutline, IoTrash } from 'react-icons/io5';
 import { t, getLanguage } from '../i18n.js';
-import { getApiKeys, getPermissionMode } from '../preferences.js';
+import { getApiKeys, getProvider, getSelectedModel, getPermissionMode } from '../preferences.js';
 
 const TOOL_LABELS = {
   run_command: 'toolCommand', write_and_execute_script: 'toolScript',
@@ -79,10 +79,11 @@ export default function AIChat({ socket, onOpenSettings }) {
   const [notice, setNotice] = useState('');
   const endRef = useRef(null);
   const activeId = useRef(null);
-  const model = localStorage.getItem('nac_groq_model') || 'qwen/qwen3.8-27b';
+  const provider = getProvider();
+  const model = getSelectedModel(provider);
   const permissionMode = getPermissionMode();
-  const keyCount = getApiKeys().filter(item => item.key.trim()).length;
-  const hasKey = keyCount > 0 || serverKeyConfigured;
+  const keyCount = getApiKeys(provider).length;
+  const hasKey = keyCount > 0 || provider === 'ollama' || (provider === 'openrouter' && serverKeyConfigured);
 
   const refreshList = async () => {
     const response = await fetch('/api/conversations');
@@ -186,7 +187,9 @@ export default function AIChat({ socket, onOpenSettings }) {
     setInput(''); setIsLoading(true); setNotice('');
     socket.emit('ai:message', {
       conversationId, content, model, permissionMode,
-      apiKeys: getApiKeys().map(item => item.key).filter(Boolean)
+      apiKeys: getApiKeys(provider).map(item => item.key),
+      baseUrl: provider === 'custom' ? localStorage.getItem('nac_base_url') || '' : '',
+      provider
     });
   };
 
@@ -221,6 +224,7 @@ export default function AIChat({ socket, onOpenSettings }) {
   const statusText = aiStatus?.status === 'rate_limit'
     ? t('aiRateLimit', { n: aiStatus.seconds })
     : aiStatus?.status === 'thinking' ? t('aiThinking')
+      : aiStatus?.status === 'retrying_no_tools' ? t('aiRetryingNoTools')
       : aiStatus ? t('aiAnalyzing', { n: aiStatus.iteration }) : '';
 
   return <>
@@ -231,7 +235,7 @@ export default function AIChat({ socket, onOpenSettings }) {
         <button type="button" className="icon-button" onClick={() => newConversation().catch(error => setNotice(error.message))} disabled={isLoading} aria-label={t('newConversation')} title={t('newConversation')}><IoAdd /></button>
       </div>
     </div>
-    <div className="ai-context-bar"><span>{model.split('/').at(-1)}</span><span className="context-divider" /><span>{t(`permission_${permissionMode}`)}</span><span className="context-divider" /><span>{keyCount + (serverKeyConfigured && !keyCount ? 1 : 0)} {t('keysShort')}</span></div>
+    <div className="ai-context-bar"><span>{provider.toUpperCase()}</span><span className="context-divider" /><span>{model.split('/').at(-1)}</span><span className="context-divider" /><span>{t(`permission_${permissionMode}`)}</span></div>
     {historyOpen && <div className="conversation-drawer">
       <div className="drawer-header"><strong>{t('conversationHistory')}</strong><button type="button" className="icon-button" onClick={() => setHistoryOpen(false)} aria-label={t('close')}><IoClose /></button></div>
       <div className="conversation-list">{conversations.map(item => <button type="button" key={item.id} disabled={isLoading} className={`conversation-item ${item.id === conversationId ? 'active' : ''}`} onClick={() => openConversation(item.id).catch(error => setNotice(error.message))}><strong>{item.title}</strong><small>{new Date(item.updatedAt).toLocaleDateString()} · {item.messageCount} {t('messagesShort')}</small></button>)}</div>

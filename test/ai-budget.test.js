@@ -132,6 +132,26 @@ test('only the requesting socket can approve a command', async () => {
   assert.equal((await getConversation(conversation.id)).messages.find(message => message.type === 'tool').status, 'done');
 });
 
+test('OpenRouter requests use its fixed endpoint and the selected key', async () => {
+  const conversation = await createConversation();
+  const client = socket('openrouter-chat');
+  const originalFetch = globalThis.fetch;
+  let request;
+  globalThis.fetch = async (url, options) => {
+    request = { url, options };
+    return { ok: true, async json() { return { choices: [{ finish_reason: 'stop', message: { role: 'assistant', content: 'Ready.' } }] }; } };
+  };
+  try {
+    await chat({ socket: client, conversationId: conversation.id, content: 'Hello', apiKeys: ['example-openrouter-key'], provider: 'openrouter', baseUrl: 'https://wrong.example/v1', model: 'openrouter/free', permissionMode: 'chat_only', runCommandCapture: async () => '' });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.equal(request.url, 'https://openrouter.ai/api/v1/chat/completions');
+  assert.equal(request.options.headers.Authorization, 'Bearer example-openrouter-key');
+  assert.equal(JSON.parse(request.options.body).model, 'openrouter/free');
+  assert.equal((await getConversation(conversation.id)).messages.at(-1).content, 'Ready.');
+});
+
 test('rate limited key falls through to another key', async () => {
   const used = [];
   const source = ['key-a', 'key-b'];

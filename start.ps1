@@ -98,7 +98,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Client build failed.' }
 $envFile = Join-Path $projectRoot '.env'
 if (-not (Test-Path -LiteralPath $envFile)) {
     Copy-Item -LiteralPath (Join-Path $projectRoot '.env.example') -Destination $envFile
-    Write-Host 'Created .env. Add GROQ_API_KEY there if you want to use the AI assistant.'
+    Write-Host 'Created .env. Add OPENROUTER_API_KEY there or use Settings for the AI assistant.'
 }
 $port = if ($env:PORT) { $env:PORT } else { '3000' }
 if (-not $env:PORT) {

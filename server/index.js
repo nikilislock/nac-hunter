@@ -61,7 +61,7 @@ function apiError(res, error) {
 }
 
 app.get('/api/conversations', async (_req, res) => {
-  try { res.json({ conversations: await listConversations(), dataDirectory, hasServerKey: Boolean(process.env.GROQ_API_KEY?.trim()) }); }
+  try { res.json({ conversations: await listConversations(), dataDirectory, hasServerKey: Boolean(process.env.OPENROUTER_API_KEY?.trim()) }); }
   catch (error) { apiError(res, error); }
 });
 
@@ -168,7 +168,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 server.listen(PORT, HOST, () => {
   console.log(`
   ╔══════════════════════════════════════════╗
-  ║           NAC HUNTER v1.1                ║
+  ║           NAC HUNTER v1.2                ║
   ║──────────────────────────────────────────║
   ║  http://${HOST}:${PORT}                      ║
   ║  Ready for network security testing      ║

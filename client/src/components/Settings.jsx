@@ -1,31 +1,77 @@
 import { useEffect, useState } from 'react';
 import { IoAdd, IoClose, IoEye, IoEyeOff, IoTrash } from 'react-icons/io5';
 import { t, getLanguage, setLanguage } from '../i18n.js';
-import { getApiKeys, saveApiKeys, getPermissionMode, setPermissionMode } from '../preferences.js';
+import { getApiKeys, saveApiKeys, getProvider, getSelectedModel, saveSelectedModel, getPermissionMode, setPermissionMode } from '../preferences.js';
 
-const MODELS = [
-  { value: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B' },
-  { value: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B' },
-  { value: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B' },
+const PROVIDERS = [
+  { value: 'groq', label: 'Groq', url: 'https://api.groq.com/openai/v1', keyUrl: 'https://console.groq.com/keys', placeholder: 'gsk_...' },
+  { value: 'openrouter', label: 'OpenRouter', url: 'https://openrouter.ai/api/v1', keyUrl: 'https://openrouter.ai/keys', placeholder: 'sk-or-...' },
+  { value: 'together', label: 'Together AI', url: 'https://api.together.xyz/v1', keyUrl: 'https://api.together.xyz/settings/api-keys', placeholder: 'tok_...' },
+  { value: 'ollama', label: 'Ollama (Local)', url: 'http://localhost:11434/v1', keyUrl: '', placeholder: 'ollama' },
+  { value: 'custom', label: 'Custom API', url: '', keyUrl: '', placeholder: 'sk-...' },
 ];
+
+const PROVIDER_MODELS = {
+  groq: [
+    { value: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (Fast)' },
+    { value: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Smart)' },
+    { value: 'openai/gpt-oss-20b', label: 'GPT-OSS 20B' },
+  ],
+  openrouter: [
+    { value: 'nvidia/nemotron-3-ultra-550b-a55b:free', label: 'Nemotron 3 Ultra 550B (Free)' },
+    { value: 'nvidia/nemotron-3.5-lightning:free', label: 'Nemotron 3.5 Lightning (Free)' },
+    { value: 'google/gemma-4-31b-it:free', label: 'Gemma 4 31B (Free)' },
+    { value: 'scaledown/toolcall-fast:free', label: 'Toolcall Fast (Free)' },
+    { value: 'deepseek/deepseek-v4.1-flash-1214', label: 'DeepSeek V4.1 Flash' },
+    { value: 'qwen/qwen4-35b-a3b', label: 'Qwen4 35B' },
+    { value: 'mistralai/mistral-5-flash', label: 'Mistral 5 Flash' },
+    { value: 'openrouter/free', label: 'OpenRouter Free Router' },
+    { value: 'openrouter/auto', label: 'OpenRouter Auto (paid models possible)' },
+  ],
+  together: [
+    { value: 'Qwen/Qwen3-235B-A22B-fp8', label: 'Qwen3 235B' },
+    { value: 'deepseek-ai/DeepSeek-V3', label: 'DeepSeek V3' },
+    { value: 'meta-llama/Llama-4-Maverick-17B-128E-Instruct-FP8', label: 'Llama 4 Maverick' },
+  ],
+  ollama: [
+    { value: 'qwen3:8b', label: 'Qwen3 8B' },
+    { value: 'qwen3:14b', label: 'Qwen3 14B' },
+    { value: 'llama3.1:8b', label: 'Llama 3.1 8B' },
+    { value: 'mistral:7b', label: 'Mistral 7B' },
+    { value: 'deepseek-r1:8b', label: 'DeepSeek R1 8B' },
+  ],
+  custom: [],
+};
 
 const MODES = ['ask', 'allow_all', 'chat_only'];
 
 export default function Settings({ isOpen, onClose }) {
   const [keys, setKeys] = useState([]);
   const [visibleKeys, setVisibleKeys] = useState(new Set());
-  const [model, setModel] = useState('qwen/qwen3.8-27b');
+  const [provider, setProvider] = useState('openrouter');
+  const [model, setModel] = useState('nvidia/nemotron-3-ultra-550b-a55b:free');
+  const [customUrl, setCustomUrl] = useState('');
+  const [customModel, setCustomModel] = useState('');
   const [mode, setMode] = useState('ask');
   const [lang, setLang] = useState('tr');
 
   useEffect(() => {
     if (!isOpen) return;
-    setKeys(getApiKeys());
     setVisibleKeys(new Set());
-    setModel(localStorage.getItem('nac_groq_model') || 'qwen/qwen3.8-27b');
+    const savedProvider = getProvider();
+    setProvider(savedProvider);
+    setKeys(getApiKeys(savedProvider));
+    setModel(getSelectedModel(savedProvider));
+    setCustomUrl(localStorage.getItem('nac_custom_url') || '');
+    setCustomModel(localStorage.getItem('nac_custom_model') || '');
     setMode(getPermissionMode());
     setLang(getLanguage());
   }, [isOpen]);
+
+  const currentModels = PROVIDER_MODELS[provider] || [];
+  const modelOptions = model && !currentModels.some(item => item.value === model)
+    ? [{ value: model, label: model }, ...currentModels] : currentModels;
+  const providerInfo = PROVIDERS.find(p => p.value === provider);
 
   if (!isOpen) return null;
 
@@ -33,9 +79,21 @@ export default function Settings({ isOpen, onClose }) {
     setKeys(current => current.map(item => item.id === id ? { ...item, [field]: value } : item));
   };
 
+  const handleProviderChange = (newProvider) => {
+    setProvider(newProvider);
+    setKeys(getApiKeys(newProvider));
+    setModel(getSelectedModel(newProvider));
+  };
+
   const save = () => {
-    saveApiKeys(keys);
-    localStorage.setItem('nac_groq_model', model);
+    saveApiKeys(keys, provider);
+    localStorage.setItem('nac_provider', provider);
+    saveSelectedModel(provider, provider === 'custom' ? customModel : model);
+    localStorage.setItem('nac_base_url', provider === 'custom' ? customUrl : '');
+    if (provider === 'custom') {
+      localStorage.setItem('nac_custom_url', customUrl);
+      localStorage.setItem('nac_custom_model', customModel);
+    }
     setPermissionMode(mode);
     setLanguage(lang);
     onClose();
@@ -56,7 +114,39 @@ export default function Settings({ isOpen, onClose }) {
         <div className="modal-scroll">
           <section className="settings-section">
             <div className="settings-section-title">
-              <div><h3>{t('apiKeys')}</h3><p>{t('apiKeysHelp')}</p></div>
+              <div><h3>{t('aiProvider')}</h3><p>{t('aiProviderHelp')}</p></div>
+            </div>
+            <div className="settings-grid">
+              <label className="modal-field">
+                <span>{t('aiProvider')}</span>
+                <select value={provider} onChange={e => handleProviderChange(e.target.value)}>
+                  {PROVIDERS.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}
+                </select>
+              </label>
+              <label className="modal-field">
+                <span>{t('aiModel')}</span>
+                {provider === 'custom' ? (
+                  <input value={customModel} onChange={e => setCustomModel(e.target.value)} placeholder="model-name" />
+                ) : currentModels.length ? (
+                  <select value={model} onChange={e => setModel(e.target.value)}>
+                    {modelOptions.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  </select>
+                ) : (
+                  <input value={model} onChange={e => setModel(e.target.value)} placeholder="model-name" />
+                )}
+              </label>
+            </div>
+            {provider === 'custom' && (
+              <label className="modal-field" style={{marginTop: '0.5rem'}}>
+                <span>API Base URL</span>
+                <input value={customUrl} onChange={e => setCustomUrl(e.target.value)} placeholder="https://api.example.com/v1" />
+              </label>
+            )}
+          </section>
+
+          <section className="settings-section">
+            <div className="settings-section-title">
+              <div><h3>{t('apiKeys')}</h3><p>{provider === 'ollama' ? t('ollamaNoKey') : t('apiKeysHelp')}</p></div>
               <button type="button" className="subtle-button" onClick={() => setKeys(current => [...current, { id: crypto.randomUUID(), label: `Key ${current.length + 1}`, key: '' }])} disabled={keys.length >= 8}>
                 <IoAdd /> {t('addKey')}
               </button>
@@ -66,7 +156,7 @@ export default function Settings({ isOpen, onClose }) {
                 <div className="api-key-row" key={item.id}>
                   <span className="key-number">{String(index + 1).padStart(2, '0')}</span>
                   <input aria-label={`${t('keyLabel')} ${index + 1}`} value={item.label} onChange={event => updateKey(item.id, 'label', event.target.value)} placeholder={t('keyLabel')} maxLength={40} />
-                  <input aria-label={`${t('apiKey')} ${index + 1}`} type={visibleKeys.has(item.id) ? 'text' : 'password'} value={item.key} onChange={event => updateKey(item.id, 'key', event.target.value)} placeholder="gsk_..." autoComplete="off" spellCheck={false} />
+                  <input aria-label={`${t('apiKey')} ${index + 1}`} type={visibleKeys.has(item.id) ? 'text' : 'password'} value={item.key} onChange={event => updateKey(item.id, 'key', event.target.value)} placeholder={providerInfo?.placeholder || 'sk-...'} autoComplete="off" spellCheck={false} />
                   <button type="button" className="icon-button" aria-label={t('show')} onClick={() => setVisibleKeys(current => {
                     const next = new Set(current);
                     if (next.has(item.id)) next.delete(item.id); else next.add(item.id);
@@ -77,11 +167,10 @@ export default function Settings({ isOpen, onClose }) {
               ))}
               {!keys.length && <p className="settings-empty">{t('noKeys')}</p>}
             </div>
-            <p className="settings-note">{t('sameOrgLimit')} <a href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Groq API Keys</a></p>
+            {providerInfo?.keyUrl && <p className="settings-note">{t('sameOrgLimit')} <a href={providerInfo.keyUrl} target="_blank" rel="noopener noreferrer">{providerInfo.label} API Keys</a></p>}
           </section>
 
           <section className="settings-section settings-grid">
-            <label className="modal-field"><span>{t('aiModel')}</span><select value={model} onChange={event => setModel(event.target.value)}>{MODELS.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
             <label className="modal-field"><span>{t('language')}</span><select value={lang} onChange={event => setLang(event.target.value)}><option value="tr">Türkçe</option><option value="en">English</option></select></label>
           </section>
 
