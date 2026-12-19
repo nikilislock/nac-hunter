@@ -7,7 +7,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { getModules, getModule } from './modules.js';
 import { runCommand, runModule, killProcess, getActiveProcesses, runCommandCapture } from './terminal.js';
-import { chat, clearHistory } from './ai.js';
+import { chat } from './ai.js';
+import { dataDirectory, listConversations, createConversation, getConversation, deleteConversation, readOutput } from './history.js';
+import { resolveApproval, cancelApprovals } from './approvals.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,7 +34,16 @@ const io = new Server(server, {
 });
 
 app.use(cors({ origin: devOrigins }));
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+app.use('/api', (req, res, next) => {
+  const host = req.headers.host || '';
+  const origin = req.headers.origin;
+  if (!/^(localhost|127\.0\.0\.1):\d+$/.test(host) ||
+      (origin && origin !== `http://${host}` && !devOrigins.includes(origin))) {
+    return res.status(403).json({ error: 'Local access only' });
+  }
+  next();
+});
 
 const clientDist = path.join(__dirname, '..', 'client', 'dist');
 app.use(express.static(clientDist));
@@ -45,8 +56,38 @@ app.get('/api/status', (_req, res) => {
   res.json({ activeProcesses: getActiveProcesses() });
 });
 
+function apiError(res, error) {
+  res.status(error.status || 500).json({ error: error.message || 'Request failed' });
+}
+
+app.get('/api/conversations', async (_req, res) => {
+  try { res.json({ conversations: await listConversations(), dataDirectory, hasServerKey: Boolean(process.env.GROQ_API_KEY?.trim()) }); }
+  catch (error) { apiError(res, error); }
+});
+
+app.post('/api/conversations', async (_req, res) => {
+  try { res.status(201).json(await createConversation()); }
+  catch (error) { apiError(res, error); }
+});
+
+app.get('/api/conversations/:id', async (req, res) => {
+  try { res.json(await getConversation(req.params.id)); }
+  catch (error) { apiError(res, error); }
+});
+
+app.delete('/api/conversations/:id', async (req, res) => {
+  try { await deleteConversation(req.params.id); res.status(204).end(); }
+  catch (error) { apiError(res, error); }
+});
+
+app.get('/api/conversations/:id/outputs/:outputId', async (req, res) => {
+  try { res.json(await readOutput(req.params.id, req.params.outputId, req.query.offset, req.query.limit)); }
+  catch (error) { apiError(res, error); }
+});
+
 const terminalHistory = new Map();
 const MAX_HISTORY_LINES = 100;
+const busySockets = new Set();
 
 function appendHistory(socketId, line) {
   if (!terminalHistory.has(socketId)) terminalHistory.set(socketId, []);
@@ -85,19 +126,35 @@ io.on('connection', (socket) => {
     killProcess(pid);
   });
 
-  socket.on('ai:message', ({ content, apiKey, model }) => {
-    const history = terminalHistory.get(socket.id) || [];
-    chat(socket, content, apiKey, model, history, runCommandCapture);
+  socket.on('terminal:kill-module', ({ moduleId }) => {
+    const process = getActiveProcesses().find(item => item.moduleId === moduleId);
+    if (process) killProcess(process.pid);
   });
 
-  socket.on('ai:clear', () => {
-    clearHistory(socket.id);
+  socket.on('ai:message', async (payload = {}) => {
+    if (busySockets.has(socket.id)) return;
+    busySockets.add(socket.id);
+    try {
+      await chat({
+        ...payload,
+        socket,
+        terminalHistory: terminalHistory.get(socket.id) || [],
+        runCommandCapture
+      });
+    } finally {
+      busySockets.delete(socket.id);
+    }
+  });
+
+  socket.on('ai:approval-response', ({ id, allowed } = {}) => {
+    resolveApproval(socket.id, id, allowed);
   });
 
   socket.on('disconnect', () => {
     console.log(`[-] Client disconnected: ${socket.id}`);
     terminalHistory.delete(socket.id);
-    clearHistory(socket.id);
+    cancelApprovals(socket.id);
+    busySockets.delete(socket.id);
   });
 });
 
@@ -111,7 +168,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 server.listen(PORT, HOST, () => {
   console.log(`
   ╔══════════════════════════════════════════╗
-  ║           NAC HUNTER v1.0                ║
+  ║           NAC HUNTER v1.1                ║
   ║──────────────────────────────────────────║
   ║  http://${HOST}:${PORT}                      ║
   ║  Ready for network security testing      ║

@@ -59,7 +59,7 @@ export default function App() {
       <header className="header">
         <div className="header-left">
           <IoScan className="header-icon" />
-          <h1>{t('appName')}</h1>
+          <div className="brand-text"><h1>{t('appName')}</h1><small>NETWORK SECURITY WORKSPACE</small></div>
           <span className="header-version">{t('version')}</span>
         </div>
         <div className="header-right">
@@ -67,7 +67,7 @@ export default function App() {
           <span className="connection-text">
             {connected ? t('connected') : t('disconnected')}
           </span>
-          <button className="settings-btn" onClick={() => setSettingsOpen(true)}>
+          <button className="settings-btn" onClick={() => setSettingsOpen(true)} aria-label={t('settings')} title={t('settings')}>
             <IoSettingsSharp />
           </button>
         </div>
@@ -86,7 +86,7 @@ export default function App() {
       </main>
 
       <aside className="ai-panel">
-        <AIChat socket={socket} />
+        <AIChat socket={socket} onOpenSettings={() => setSettingsOpen(true)} />
       </aside>
 
       <footer className="statusbar">

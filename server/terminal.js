@@ -135,9 +135,13 @@ export function getActiveProcesses() {
   }));
 }
 
-export function runCommandCapture(socket, command, { timeout = 120000, type = 'command' } = {}) {
+export function runCommandCapture(socket, command, { timeout = 120000, type = 'command', onData } = {}) {
   return new Promise((resolve) => {
     let output = '';
+    const record = (text) => {
+      if (output.length < 15000) output += text.slice(0, 15000 - output.length);
+      onData?.(text);
+    };
     let proc;
 
     if (type === 'command') {
@@ -163,20 +167,20 @@ export function runCommandCapture(socket, command, { timeout = 120000, type = 'c
 
     proc.stdout.on('data', (data) => {
       const text = decodeOutput(data);
-      output += text;
+      record(text);
       socket.emit('terminal:data', { pid, data: text });
     });
 
     proc.stderr.on('data', (data) => {
       const text = decodeOutput(data);
-      output += text;
+      record(text);
       socket.emit('terminal:data', { pid, data: text });
     });
 
     const timer = setTimeout(() => {
       killProcess(pid);
-      output += '\n[TIMEOUT]\n';
-      resolve(output.substring(0, 15000));
+      record('\n[TIMEOUT]\n');
+      resolve(output);
     }, timeout);
 
     proc.on('close', (code) => {
@@ -184,14 +188,14 @@ export function runCommandCapture(socket, command, { timeout = 120000, type = 'c
       activeProcesses.delete(pid);
       socket.emit('terminal:data', { pid, data: `\r\n\x1b[35m[AI]\x1b[0m Exited: ${code}\r\n` });
       socket.emit('terminal:exited', { pid, code });
-      resolve(output.substring(0, 15000));
+      resolve(output);
     });
 
     proc.on('error', (err) => {
       clearTimeout(timer);
       activeProcesses.delete(pid);
-      output += `\nError: ${err.message}\n`;
-      resolve(output.substring(0, 15000));
+      record(`\nError: ${err.message}\n`);
+      resolve(output);
     });
   });
 }

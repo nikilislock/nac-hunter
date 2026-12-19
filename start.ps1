@@ -23,8 +23,21 @@ function Ensure-WingetPackage([string]$command, [string]$packageId) {
 }
 
 Ensure-WingetPackage 'node' 'OpenJS.NodeJS.LTS'
-$nodeMajor = [int](& node -p "process.versions.node.split('.')[0]")
-if ($nodeMajor -lt 18) { throw 'Node.js 18 or newer is required. Upgrade Node.js and rerun start.ps1.' }
+$nodeCompatible = & node -p "const [major, minor] = process.versions.node.split('.').map(Number); (major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22"
+if ($nodeCompatible -ne 'true') {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        throw 'Node.js 20.19+, 22.12+, or 24+ is required. Install it manually or install Windows Package Manager (winget).'
+    }
+    Write-Host 'Upgrading Node.js with winget...'
+    & winget upgrade --id OpenJS.NodeJS.LTS --exact --source winget --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) {
+        & winget install --id OpenJS.NodeJS.LTS --exact --source winget --accept-package-agreements --accept-source-agreements
+        if ($LASTEXITCODE -ne 0) { throw 'Could not upgrade Node.js automatically.' }
+    }
+    Refresh-Path
+    $nodeCompatible = & node -p "const [major, minor] = process.versions.node.split('.').map(Number); (major === 20 && minor >= 19) || (major === 22 && minor >= 12) || major > 22"
+    if ($nodeCompatible -ne 'true') { throw 'Node.js was upgraded, but an older version is still on PATH. Open a new terminal and rerun start.ps1.' }
+}
 Ensure-WingetPackage 'npm.cmd' 'OpenJS.NodeJS.LTS'
 
 if (-not (Get-Command py -ErrorAction SilentlyContinue) -and

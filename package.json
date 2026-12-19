@@ -1,6 +1,6 @@
 {
   "name": "nac-hunter",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "NAC Hunter - Web-based network access control penetration testing platform",
   "main": "server/index.js",
